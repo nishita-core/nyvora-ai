@@ -28,6 +28,9 @@ function App() {
 
   const [member, setMember] = useState(null);
 
+  // Member portal section
+  const [portalSection, setPortalSection] = useState("home");
+
   // Load saved chats
   useEffect(() => {
     try {
@@ -284,6 +287,7 @@ function App() {
         setMemberEmail("");
         setMemberPassword("");
         setShowMemberLogin(false);
+        setPortalSection("home");
 
         alert("🎉 Welcome back to Nyvora Members!");
       }
@@ -378,6 +382,12 @@ function App() {
     }
 
     setMember(null);
+    setPortalSection("home");
+  }
+
+  // Portal navigation
+  function openPortalSection(section) {
+    setPortalSection(section);
   }
 
   return (
@@ -527,79 +537,204 @@ function App() {
       {member && (
         <div className="member-portal">
           <div className="member-portal-card">
-            <div className="member-portal-header">
-              <div>
-                <h1>
-                  Nyvora Members 🚀
-                </h1>
 
-                <p>
-                  Welcome, {member.email}
-                </p>
-              </div>
+            {portalSection === "home" && (
+              <>
+                <div className="member-portal-header">
+                  <div>
+                    <h1>
+                      Nyvora Members 🚀
+                    </h1>
 
-              <button
-                className="member-logout"
-                onClick={handleMemberLogout}
-              >
-                Logout
-              </button>
-            </div>
+                    <p>
+                      Welcome, {member.email}
+                    </p>
+                  </div>
 
-            <div className="member-portal-grid">
-              <div className="portal-card">
-                <div className="portal-card-icon">
+                  <button
+                    className="member-logout"
+                    onClick={handleMemberLogout}
+                  >
+                    Logout
+                  </button>
+                </div>
+
+                <div className="member-portal-grid">
+
+                  <div className="portal-card">
+                    <div className="portal-card-icon">
+                      💬
+                    </div>
+
+                    <h2>Member Chat</h2>
+
+                    <p>
+                      Chat with other Nyvora members.
+                    </p>
+
+                    <button
+                      onClick={() =>
+                        openPortalSection("chat")
+                      }
+                    >
+                      Open Chat
+                    </button>
+                  </div>
+
+                  <div className="portal-card">
+                    <div className="portal-card-icon">
+                      👥
+                    </div>
+
+                    <h2>Communities</h2>
+
+                    <p>
+                      Join and create Nyvora communities.
+                    </p>
+
+                    <button
+                      onClick={() =>
+                        openPortalSection("communities")
+                      }
+                    >
+                      Explore Communities
+                    </button>
+                  </div>
+
+                  <div className="portal-card">
+                    <div className="portal-card-icon">
+                      👤
+                    </div>
+
+                    <h2>Members</h2>
+
+                    <p>
+                      Discover the Nyvora member community.
+                    </p>
+
+                    <button
+                      onClick={() =>
+                        openPortalSection("members")
+                      }
+                    >
+                      View Members
+                    </button>
+                  </div>
+
+                </div>
+
+                <div className="member-status">
+                  🔐 You are securely logged in as a
+                  Nyvora member.
+                </div>
+              </>
+            )}
+
+            {portalSection === "chat" && (
+              <div className="portal-section">
+                <button
+                  className="portal-back"
+                  onClick={() =>
+                    openPortalSection("home")
+                  }
+                >
+                  ← Back to Portal
+                </button>
+
+                <div className="portal-section-icon">
                   💬
                 </div>
 
-                <h2>Member Chat</h2>
+                <h1>Member Chat</h1>
 
                 <p>
-                  Chat with other Nyvora members.
+                  Welcome to the Nyvora member chat.
                 </p>
 
-                <button>
-                  Open Chat
-                </button>
-              </div>
+                <div className="coming-soon-box">
+                  <h2>
+                    💬 Member Chat is coming next!
+                  </h2>
 
-              <div className="portal-card">
-                <div className="portal-card-icon">
+                  <p>
+                    The next step will connect this
+                    section to Supabase so members can
+                    actually communicate with each other.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {portalSection === "communities" && (
+              <div className="portal-section">
+                <button
+                  className="portal-back"
+                  onClick={() =>
+                    openPortalSection("home")
+                  }
+                >
+                  ← Back to Portal
+                </button>
+
+                <div className="portal-section-icon">
                   👥
                 </div>
 
-                <h2>Communities</h2>
+                <h1>Communities</h1>
 
                 <p>
-                  Join and create Nyvora communities.
+                  Discover and join Nyvora communities.
                 </p>
 
-                <button>
-                  Explore Communities
-                </button>
-              </div>
+                <div className="coming-soon-box">
+                  <h2>
+                    👥 Communities are coming next!
+                  </h2>
 
-              <div className="portal-card">
-                <div className="portal-card-icon">
+                  <p>
+                    We will connect communities to
+                    Supabase and add create, join and
+                    member functionality.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {portalSection === "members" && (
+              <div className="portal-section">
+                <button
+                  className="portal-back"
+                  onClick={() =>
+                    openPortalSection("home")
+                  }
+                >
+                  ← Back to Portal
+                </button>
+
+                <div className="portal-section-icon">
                   👤
                 </div>
 
-                <h2>Members</h2>
+                <h1>Nyvora Members</h1>
 
                 <p>
                   Discover the Nyvora member community.
                 </p>
 
-                <button>
-                  View Members
-                </button>
-              </div>
-            </div>
+                <div className="coming-soon-box">
+                  <h2>
+                    👤 Member Directory is coming next!
+                  </h2>
 
-            <div className="member-status">
-              🔐 You are securely logged in as a
-              Nyvora member.
-            </div>
+                  <p>
+                    We will connect this section to
+                    Supabase and display registered
+                    members securely.
+                  </p>
+                </div>
+              </div>
+            )}
+
           </div>
         </div>
       )}
@@ -653,6 +788,7 @@ function App() {
 
         <main className="hero">
           <div className="hero-content">
+
             <h1>
               Hi, I'm{" "}
               <span>Nyvora AI</span> 🤖
@@ -710,6 +846,7 @@ function App() {
             >
               💾 Save Chat
             </button>
+
           </div>
         </main>
       </div>
