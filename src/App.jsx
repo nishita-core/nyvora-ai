@@ -1,5 +1,6 @@
 import "./App.css";
 import { useEffect, useState } from "react";
+import { supabase } from "./supabaseClient";
 
 const emptyChat = [
   {
@@ -11,10 +12,23 @@ const emptyChat = [
 function App() {
   const [message, setMessage] = useState("");
   const [typing, setTyping] = useState(false);
+
   const [chats, setChats] = useState(emptyChat);
   const [savedChats, setSavedChats] = useState([]);
   const [currentChatId, setCurrentChatId] = useState(null);
 
+  // Member authentication
+  const [logoClicks, setLogoClicks] = useState(0);
+  const [showMemberLogin, setShowMemberLogin] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
+
+  const [memberEmail, setMemberEmail] = useState("");
+  const [memberPassword, setMemberPassword] = useState("");
+  const [memberLoading, setMemberLoading] = useState(false);
+
+  const [member, setMember] = useState(null);
+
+  // Load saved chats
   useEffect(() => {
     try {
       const saved = localStorage.getItem("nyvoraSavedChats");
@@ -36,6 +50,7 @@ function App() {
     }
   }, []);
 
+  // Save chats
   useEffect(() => {
     localStorage.setItem(
       "nyvoraSavedChats",
@@ -48,6 +63,49 @@ function App() {
     );
   }, [savedChats, chats]);
 
+  // Check Supabase session
+  useEffect(() => {
+    async function checkSession() {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session?.user) {
+        setMember(session.user);
+      }
+    }
+
+    checkSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setMember(session?.user ?? null);
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  // 3-click hidden member entrance
+  function handleLogoClick() {
+    setLogoClicks((prev) => {
+      const newCount = prev + 1;
+
+      if (newCount >= 3) {
+        setAuthMode("login");
+        setShowMemberLogin(true);
+        return 0;
+      }
+
+      return newCount;
+    });
+  }
+
+  // Send AI message
   async function sendMessage() {
     if (message.trim() === "" || typing) return;
 
@@ -112,6 +170,7 @@ function App() {
     }
   }
 
+  // Save current chat
   function saveCurrentChat() {
     if (chats.length <= 1) return;
 
@@ -148,13 +207,16 @@ function App() {
     setCurrentChatId(chatToSave.id);
   }
 
+  // New chat
   function newChat() {
     saveCurrentChat();
+
     setChats(emptyChat);
     setCurrentChatId(null);
     setMessage("");
   }
 
+  // Open saved chat
   function openChat(id) {
     const selected = savedChats.find(
       (chat) => chat.id === id
@@ -166,6 +228,7 @@ function App() {
     setCurrentChatId(selected.id);
   }
 
+  // Delete chat
   function deleteChat(id, event) {
     event.stopPropagation();
 
@@ -179,16 +242,160 @@ function App() {
     }
   }
 
+  // Enter key
   function handleKeyPress(e) {
     if (e.key === "Enter") {
       sendMessage();
     }
   }
 
+  // LOGIN
+  async function handleMemberLogin(e) {
+    e.preventDefault();
+
+    if (!memberEmail || !memberPassword) {
+      alert("Please enter your email and password.");
+      return;
+    }
+
+    setMemberLoading(true);
+
+    try {
+      const { data, error } =
+        await supabase.auth.signInWithPassword({
+          email: memberEmail.trim(),
+          password: memberPassword,
+        });
+
+      if (error) {
+        console.error("Member login error:", error);
+
+        alert(
+          "❌ Login failed:\n\n" +
+            error.message
+        );
+
+        return;
+      }
+
+      if (data.user) {
+        setMember(data.user);
+
+        setMemberEmail("");
+        setMemberPassword("");
+        setShowMemberLogin(false);
+
+        alert("🎉 Welcome back to Nyvora Members!");
+      }
+    } catch (error) {
+      console.error(
+        "Unexpected login error:",
+        error
+      );
+
+      alert(
+        "⚠️ Something went wrong:\n\n" +
+          error.message
+      );
+    } finally {
+      setMemberLoading(false);
+    }
+  }
+
+  // CREATE ACCOUNT
+  async function handleMemberSignup(e) {
+    e.preventDefault();
+
+    if (!memberEmail || !memberPassword) {
+      alert("Please enter your email and password.");
+      return;
+    }
+
+    if (memberPassword.length < 6) {
+      alert(
+        "⚠️ Password must be at least 6 characters long."
+      );
+      return;
+    }
+
+    setMemberLoading(true);
+
+    try {
+      const { data, error } =
+        await supabase.auth.signUp({
+          email: memberEmail.trim(),
+          password: memberPassword,
+        });
+
+      if (error) {
+        console.error("Signup error:", error);
+
+        alert(
+          "❌ Account creation failed:\n\n" +
+            error.message
+        );
+
+        return;
+      }
+
+      if (data.user) {
+        setMemberEmail("");
+        setMemberPassword("");
+
+        alert(
+          "🎉 Account created!\n\n" +
+            "Please check your email and click the verification link before logging in. ✉️"
+        );
+
+        setAuthMode("login");
+      }
+    } catch (error) {
+      console.error(
+        "Unexpected signup error:",
+        error
+      );
+
+      alert(
+        "⚠️ Something went wrong:\n\n" +
+          error.message
+      );
+    } finally {
+      setMemberLoading(false);
+    }
+  }
+
+  // LOGOUT
+  async function handleMemberLogout() {
+    const { error } =
+      await supabase.auth.signOut();
+
+    if (error) {
+      alert(
+        "⚠️ Logout failed:\n\n" +
+          error.message
+      );
+      return;
+    }
+
+    setMember(null);
+  }
+
   return (
     <>
+      {/* NAVBAR */}
+
       <nav className="navbar">
-        <h2>Nyvora AI 🤖</h2>
+        <button
+          type="button"
+          className="nyvora-logo-button"
+          onClick={handleLogoClick}
+          title="Nyvora AI"
+        >
+          <img
+            src="/favicon.svg"
+            alt="Nyvora AI"
+          />
+        </button>
 
         <ul className="nav-links">
           <li>Home</li>
@@ -201,6 +408,203 @@ function App() {
           Login
         </button>
       </nav>
+
+      {/* MEMBER AUTH */}
+
+      {showMemberLogin && !member && (
+        <div
+          className="member-overlay"
+          onClick={() =>
+            setShowMemberLogin(false)
+          }
+        >
+          <div
+            className="member-login"
+            onClick={(e) =>
+              e.stopPropagation()
+            }
+          >
+            <button
+              type="button"
+              className="member-close"
+              onClick={() =>
+                setShowMemberLogin(false)
+              }
+            >
+              ×
+            </button>
+
+            <div className="member-icon">
+              {authMode === "login"
+                ? "🔐"
+                : "✨"}
+            </div>
+
+            <h2>
+              {authMode === "login"
+                ? "Nyvora Member Login"
+                : "Create Nyvora Account"}
+            </h2>
+
+            <p>
+              {authMode === "login"
+                ? "Exclusive portal for Nyvora members"
+                : "Join the Nyvora member community"}
+            </p>
+
+            <form
+              onSubmit={
+                authMode === "login"
+                  ? handleMemberLogin
+                  : handleMemberSignup
+              }
+            >
+              <input
+                type="email"
+                placeholder="Email"
+                value={memberEmail}
+                onChange={(e) =>
+                  setMemberEmail(e.target.value)
+                }
+                required
+              />
+
+              <input
+                type="password"
+                placeholder="Password"
+                value={memberPassword}
+                onChange={(e) =>
+                  setMemberPassword(e.target.value)
+                }
+                required
+              />
+
+              <button
+                type="submit"
+                className="member-login-btn"
+                disabled={memberLoading}
+              >
+                {memberLoading
+                  ? authMode === "login"
+                    ? "Logging in..."
+                    : "Creating account..."
+                  : authMode === "login"
+                  ? "Login to Member Portal →"
+                  : "Create Account →"}
+              </button>
+            </form>
+
+            <p className="member-note">
+              {authMode === "login"
+                ? "Use your verified email and password to access your account. ✉️"
+                : "A verification email will be sent to your email address. ✉️"}
+            </p>
+
+            <button
+              type="button"
+              className="auth-switch-btn"
+              onClick={() => {
+                setAuthMode(
+                  authMode === "login"
+                    ? "signup"
+                    : "login"
+                );
+
+                setMemberEmail("");
+                setMemberPassword("");
+              }}
+            >
+              {authMode === "login"
+                ? "New member? Create an account"
+                : "Already a member? Login"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MEMBER PORTAL */}
+
+      {member && (
+        <div className="member-portal">
+          <div className="member-portal-card">
+            <div className="member-portal-header">
+              <div>
+                <h1>
+                  Nyvora Members 🚀
+                </h1>
+
+                <p>
+                  Welcome, {member.email}
+                </p>
+              </div>
+
+              <button
+                className="member-logout"
+                onClick={handleMemberLogout}
+              >
+                Logout
+              </button>
+            </div>
+
+            <div className="member-portal-grid">
+              <div className="portal-card">
+                <div className="portal-card-icon">
+                  💬
+                </div>
+
+                <h2>Member Chat</h2>
+
+                <p>
+                  Chat with other Nyvora members.
+                </p>
+
+                <button>
+                  Open Chat
+                </button>
+              </div>
+
+              <div className="portal-card">
+                <div className="portal-card-icon">
+                  👥
+                </div>
+
+                <h2>Communities</h2>
+
+                <p>
+                  Join and create Nyvora communities.
+                </p>
+
+                <button>
+                  Explore Communities
+                </button>
+              </div>
+
+              <div className="portal-card">
+                <div className="portal-card-icon">
+                  👤
+                </div>
+
+                <h2>Members</h2>
+
+                <p>
+                  Discover the Nyvora member community.
+                </p>
+
+                <button>
+                  View Members
+                </button>
+              </div>
+            </div>
+
+            <div className="member-status">
+              🔐 You are securely logged in as a
+              Nyvora member.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MAIN APP */}
 
       <div className="app-layout">
         <aside className="sidebar">
@@ -222,14 +626,21 @@ function App() {
               savedChats.map((chat) => (
                 <li
                   key={chat.id}
-                  onClick={() => openChat(chat.id)}
+                  onClick={() =>
+                    openChat(chat.id)
+                  }
                 >
-                  <span>{chat.title}</span>
+                  <span>
+                    {chat.title}
+                  </span>
 
                   <button
                     className="delete-chat"
                     onClick={(e) =>
-                      deleteChat(chat.id, e)
+                      deleteChat(
+                        chat.id,
+                        e
+                      )
                     }
                   >
                     ×
@@ -243,7 +654,8 @@ function App() {
         <main className="hero">
           <div className="hero-content">
             <h1>
-              Hi, I'm <span>Nyvora AI</span> 🤖
+              Hi, I'm{" "}
+              <span>Nyvora AI</span> 🤖
             </h1>
 
             <h2>
@@ -251,14 +663,16 @@ function App() {
             </h2>
 
             <div className="chat-box">
-              {chats.map((chat, index) => (
-                <div
-                  key={index}
-                  className={`message ${chat.type}`}
-                >
-                  {chat.text}
-                </div>
-              ))}
+              {chats.map(
+                (chat, index) => (
+                  <div
+                    key={index}
+                    className={`message ${chat.type}`}
+                  >
+                    {chat.text}
+                  </div>
+                )
+              )}
 
               {typing && (
                 <div className="message ai">
@@ -283,7 +697,9 @@ function App() {
                 onClick={sendMessage}
                 disabled={typing}
               >
-                {typing ? "Thinking..." : "Send ➜"}
+                {typing
+                  ? "Thinking..."
+                  : "Send ➜"}
               </button>
             </div>
 
